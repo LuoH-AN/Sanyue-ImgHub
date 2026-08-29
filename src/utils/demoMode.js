@@ -3,9 +3,27 @@
 import { createDemoFileList } from './demoData';
 
 const DEMO_FLAG = String(process.env.VUE_APP_DEMO_MODE || '').toLowerCase() === 'true';
+// demo 预览站访问密码（构建时注入；默认 demo1234）
+const DEMO_PASSWORD = process.env.VUE_APP_DEMO_PASSWORD || 'demo1234';
+const DEMO_AUTH_KEY = 'demo-auth-ok';
 
 function isDemo() {
     return DEMO_FLAG;
+}
+
+function isDemoAuthed() {
+    try {
+        return sessionStorage.getItem(DEMO_AUTH_KEY) === '1';
+    } catch (e) {
+        return false;
+    }
+}
+
+function setDemoAuthed(ok) {
+    try {
+        if (ok) sessionStorage.setItem(DEMO_AUTH_KEY, '1');
+        else sessionStorage.removeItem(DEMO_AUTH_KEY);
+    } catch (e) { /* 忽略 */ }
 }
 
 // 拦截原生 fetch（fetchWithAuth 底层）
@@ -23,19 +41,34 @@ function patchFetch() {
 function patchAxios(axiosInstance) {
     axiosInstance.interceptors.request.use(async (config) => {
         const url = config.url || '';
-        const handled = handleApiUrl(url, { method: (config.method || 'get').toUpperCase() });
+        const handled = handleApiUrl(url, {
+            method: (config.method || 'get').toUpperCase(),
+            body: config.data
+        });
         if (handled) {
+            const status = handled.status;
             const data = await handled.json();
-            config.adapter = () => Promise.resolve({
-                data,
-                status: 200,
-                statusText: 'OK',
-                headers: {},
-                config
-            });
+            config.adapter = () => status >= 200 && status < 300
+                ? Promise.resolve({ data, status, statusText: 'OK', headers: {}, config })
+                : Promise.reject({
+                    // 构造 axios 风格错误，让调用方的 error.response 分支生效
+                    response: { data, status, statusText: 'Error', headers: {}, config },
+                    isAxiosError: true,
+                    config
+                });
         }
         return config;
     });
+}
+
+function safeParseBody(body) {
+    if (!body) return null;
+    if (typeof body === 'object') return body;
+    try {
+        return JSON.parse(body);
+    } catch (e) {
+        return null;
+    }
 }
 
 // 按 URL 返回伪造 Response；不匹配返回 null
@@ -44,11 +77,32 @@ function handleApiUrl(url, init) {
     const clean = url.replace(/^\/api/, '').split('?')[0];
     const method = (init && init.method) || 'GET';
 
-    // 认证：全部放行
+    // 认证：demo 登录闸门（未登录时返回未认证，路由守卫会弹回登录页）
     if (clean === '/auth/sessionCheck') {
-        return jsonResponse({ adminRequired: true, userRequired: false, valid: true, authType: 'admin' });
+        const authed = isDemoAuthed();
+        return jsonResponse({
+            adminRequired: true,
+            userRequired: true,
+            valid: authed,
+            authType: authed ? 'admin' : null
+        });
+    }
+    // 登录：校验 demo 密码（adminLogin 用 username+password；login 用 authCode）
+    if (clean === '/auth/adminLogin' || clean === '/auth/login') {
+        const body = safeParseBody(init && init.body);
+        const supplied = body && (body.password || body.authCode);
+        const ok = isDemo() && typeof supplied === 'string' && supplied === DEMO_PASSWORD;
+        if (ok) {
+            setDemoAuthed(true);
+            return jsonResponse({ success: true });
+        }
+        return Promise.resolve(new Response(JSON.stringify({ error: 'unauthorized' }), {
+            status: 401,
+            headers: { 'Content-Type': 'application/json' }
+        }));
     }
     if (clean === '/auth/logout') {
+        setDemoAuthed(false);
         return jsonResponse({ success: true });
     }
 
