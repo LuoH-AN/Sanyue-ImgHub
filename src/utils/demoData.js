@@ -1,5 +1,6 @@
-// Demo 数据生成：固定种子，生成文件/文件夹混合列表
-const FOLDERS = ['wallpapers', 'screenshots', 'uploads/2026', 'avatars'];
+// Demo 数据生成：固定种子，生成带目录层级的文件列表
+// 与真实 API 对齐：files[].name 为根相对全路径，directories 为根相对路径字符串数组
+const DEMO_DIRS = ['wallpapers', 'screenshots', 'uploads', 'uploads/2026', 'avatars'];
 const FILE_TYPES = [
     { ext: 'jpg', fileType: 'image/jpeg' },
     { ext: 'png', fileType: 'image/png' },
@@ -10,6 +11,8 @@ const FILE_TYPES = [
 ];
 const CHANNELS = ['TelegramNew', 'CloudflareR2', 'S3', 'Discord'];
 const TAG_POOL = ['旅行', '壁纸', '截图', '音乐', '备份', '工作', '学习'];
+// 文件落点：根目录或叶子目录（决定 name 前缀）
+const LOCATIONS = ['', '', 'wallpapers/', 'screenshots/', 'uploads/2026/', 'avatars/'];
 
 // 简单可复现的伪随机
 function mulberry32(seed) {
@@ -30,15 +33,11 @@ export function createDemoFileList() {
     const rand = mulberry32(20260828);
     const now = Date.now();
     const files = [];
-    const directories = FOLDERS.map((name) => ({
-        name,
-        isFolder: true,
-        selected: false
-    }));
 
     for (let i = 0; i < 87; i++) {
         const type = FILE_TYPES[Math.floor(rand() * FILE_TYPES.length)];
-        const name = `demo-file-${String(i + 1).padStart(3, '0')}.${type.ext}`;
+        const location = LOCATIONS[Math.floor(rand() * LOCATIONS.length)];
+        const name = `${location}demo-file-${String(i + 1).padStart(3, '0')}.${type.ext}`;
         const tags = rand() > 0.4
             ? [TAG_POOL[Math.floor(rand() * TAG_POOL.length)]]
             : [];
@@ -48,7 +47,6 @@ export function createDemoFileList() {
             name,
             isFolder: false,
             selected: false,
-            channelTag: CHANNELS[Math.floor(rand() * CHANNELS.length)],
             metadata: {
                 FileName: name,
                 FileType: type.fileType,
@@ -64,5 +62,5 @@ export function createDemoFileList() {
             }
         });
     }
-    return { files, directories };
+    return { files, directories: [...DEMO_DIRS] };
 }

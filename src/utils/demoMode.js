@@ -77,17 +77,39 @@ function handleApiUrl(url, init) {
         return jsonResponse({ success: true });
     }
 
-    // 管理列表（含 start/count 参数从原 URL 解析）
+    // 管理列表（含 start/count/dir 参数从原 URL 解析，模拟服务端按目录过滤）
     if (clean === '/manage/list') {
         const params = new URLSearchParams(url.split('?')[1] || '');
         const start = parseInt(params.get('start') || '0', 10);
         const count = parseInt(params.get('count') || '60', 10);
+        const dir = (params.get('dir') || '').replace(/^\/+|\/+$/g, '');
+        const search = params.get('search') || '';
         const full = createDemoFileList();
-        const files = full.files.slice(start, start + count);
+        // 按目录语义过滤：直接子文件 + 直接子目录（与真实 /manage/list 一致）
+        const dirPrefix = dir ? dir + '/' : '';
+        const filesInDir = full.files.filter(f => f.name.startsWith(dirPrefix));
+        const directFiles = dir
+            ? filesInDir.filter(f => !f.name.slice(dirPrefix.length).includes('/'))
+            : filesInDir.filter(f => !f.name.includes('/'));
+        const subDirs = dir
+            ? [...new Set(
+                full.directories
+                    .filter(d => d.startsWith(dirPrefix))
+                    .map(d => d.slice(dirPrefix.length))
+                    .filter(d => !d.includes('/'))
+              )].map(d => dirPrefix + d)
+            : full.directories.filter(d => !d.includes('/'));
+        const filtered = search
+            ? directFiles.filter(f => f.name.toLowerCase().includes(search.toLowerCase()))
+            : directFiles;
+        const page = filtered.slice(start, start + count);
         return jsonResponse({
             isIndexedResponse: true,
-            files,
-            directories: start === 0 ? full.directories : []
+            files: page,
+            directories: start === 0 ? subDirs : [],
+            totalCount: filtered.length,
+            directFileCount: filtered.length,
+            directFolderCount: subDirs.length
         });
     }
 
