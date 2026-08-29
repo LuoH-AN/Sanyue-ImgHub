@@ -3,27 +3,9 @@
 import { createDemoFileList } from './demoData';
 
 const DEMO_FLAG = String(process.env.VUE_APP_DEMO_MODE || '').toLowerCase() === 'true';
-// demo 预览站访问密码（构建时注入；默认 demo1234）
-const DEMO_PASSWORD = process.env.VUE_APP_DEMO_PASSWORD || 'demo1234';
-const DEMO_AUTH_KEY = 'demo-auth-ok';
 
 function isDemo() {
     return DEMO_FLAG;
-}
-
-function isDemoAuthed() {
-    try {
-        return sessionStorage.getItem(DEMO_AUTH_KEY) === '1';
-    } catch (e) {
-        return false;
-    }
-}
-
-function setDemoAuthed(ok) {
-    try {
-        if (ok) sessionStorage.setItem(DEMO_AUTH_KEY, '1');
-        else sessionStorage.removeItem(DEMO_AUTH_KEY);
-    } catch (e) { /* 忽略 */ }
 }
 
 // 拦截原生 fetch（fetchWithAuth 底层）
@@ -77,32 +59,20 @@ function handleApiUrl(url, init) {
     const clean = url.replace(/^\/api/, '').split('?')[0];
     const method = (init && init.method) || 'GET';
 
-    // 认证：demo 登录闸门（未登录时返回未认证，路由守卫会弹回登录页）
+    // 认证：demo 模式直接放行（无需登录）
     if (clean === '/auth/sessionCheck') {
-        const authed = isDemoAuthed();
         return jsonResponse({
             adminRequired: true,
-            userRequired: true,
-            valid: authed,
-            authType: authed ? 'admin' : null
+            userRequired: false,
+            valid: true,
+            authType: 'admin'
         });
     }
-    // 登录：校验 demo 密码（adminLogin 用 username+password；login 用 authCode）
+    // 登录：demo 模式任意输入即通过
     if (clean === '/auth/adminLogin' || clean === '/auth/login') {
-        const body = safeParseBody(init && init.body);
-        const supplied = body && (body.password || body.authCode);
-        const ok = isDemo() && typeof supplied === 'string' && supplied === DEMO_PASSWORD;
-        if (ok) {
-            setDemoAuthed(true);
-            return jsonResponse({ success: true });
-        }
-        return Promise.resolve(new Response(JSON.stringify({ error: 'unauthorized' }), {
-            status: 401,
-            headers: { 'Content-Type': 'application/json' }
-        }));
+        return jsonResponse({ success: true });
     }
     if (clean === '/auth/logout') {
-        setDemoAuthed(false);
         return jsonResponse({ success: true });
     }
 

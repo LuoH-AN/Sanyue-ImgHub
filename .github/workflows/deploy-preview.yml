@@ -36,7 +36,6 @@ jobs:
         run: npm run build
         env:
           VUE_APP_DEMO_MODE: 'true'
-          VUE_APP_DEMO_PASSWORD: ${{ secrets.DEMO_PASSWORD }}
           BASE_PATH: /Sanyue-ImgHub/
 
       - name: Verify build
