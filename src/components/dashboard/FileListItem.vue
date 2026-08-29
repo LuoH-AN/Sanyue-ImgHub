@@ -118,7 +118,7 @@ export default {
         selected: { type: Boolean, default: false },
         fileLink: { type: String, default: '' }
     },
-    emits: ['update:selected', 'enter', 'detail', 'copy', 'folderCopy', 'move', 'delete', 'download', 'touchstart', 'touchend', 'touchmove'],
+    emits: ['update:selected', 'enter', 'detail', 'copy', 'folderCopy', 'move', 'delete', 'download', 'openActionsheet', 'touchstart', 'touchend', 'touchmove'],
     data() {
         return {
             localSelected: this.selected,
@@ -193,11 +193,19 @@ export default {
             this.$emit('update:selected', value);
         },
         handlePreviewClick() {
+            // 移动端：点按直接弹操作菜单（与卡片视图行为一致）
+            if (this.isMobileTouch) {
+                this.$emit('openActionsheet');
+                return;
+            }
             if (this.isFolder) {
                 this.$emit('enter');
             } else {
                 this.$emit('detail');
             }
+        },
+        isMobileTouch() {
+            return typeof window !== 'undefined' && window.matchMedia('(hover: none), (pointer: coarse)').matches;
         },
         getFileName(name) {
             const parts = (name || '').split('/');
@@ -222,6 +230,10 @@ export default {
     transition: background 0.2s ease;
     border-bottom: 1px solid var(--el-border-color-lighter);
     min-width: fit-content;
+    /* 阻止移动端长按弹出系统原生菜单，避免与长按操作菜单冲突 */
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
 }
 .list-item:last-child {
     border-bottom: none;

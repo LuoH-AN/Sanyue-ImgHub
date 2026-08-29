@@ -159,6 +159,7 @@
                         @move="handleMove(index, item.name)"
                         @delete="handleDelete(index, item.name)"
                         @download="handleDownload(item.name)"
+                        @openActionsheet="handleOpenMobileActions(item, index, false)"
                         @touchstart="handleTouchStart(item, index)"
                         @touchend="handleTouchEnd"
                         @touchmove="handleTouchEnd"
@@ -217,6 +218,7 @@
                         @move="handleMove(index, item.name)"
                         @delete="handleDelete(index, item.name)"
                         @download="handleDownload(item.name)"
+                        @openActionsheet="handleOpenMobileActions(item, index, isFolder(item))"
                         @touchstart="isFolder(item) ? handleFolderTouchStart(item, index) : handleTouchStart(item, index)"
                         @touchend="handleTouchEnd"
                         @touchmove="handleTouchEnd"
@@ -238,6 +240,54 @@
             ></div>
 
             <div class="pagination-container">
+                <!-- 移动端紧凑分页条 -->
+                <div v-if="isMobileLayout" class="mobile-pagination">
+                    <button
+                        class="mobile-pagination-btn"
+                        type="button"
+                        :disabled="currentPage <= 1"
+                        :aria-label="$t('dashboard.prevPage')"
+                        @click="handlePageChange(currentPage - 1)"
+                    >
+                        <font-awesome-icon icon="chevron-left"/>
+                    </button>
+                    <button
+                        class="mobile-pagination-info"
+                        type="button"
+                        @click="showMobilePageSheet = true"
+                    >
+                        <span class="mobile-pagination-current">{{ currentPage }}</span>
+                        <span class="mobile-pagination-sep">/</span>
+                        <span class="mobile-pagination-total">{{ realTotalPages }}</span>
+                    </button>
+                    <button
+                        class="mobile-pagination-btn"
+                        type="button"
+                        :disabled="currentPage >= realTotalPages"
+                        :aria-label="$t('dashboard.nextPage')"
+                        @click="handlePageChange(currentPage + 1)"
+                    >
+                        <font-awesome-icon icon="chevron-right"/>
+                    </button>
+                    <button
+                        class="mobile-pagination-btn"
+                        type="button"
+                        :aria-label="$t('dashboard.refresh')"
+                        @click="refreshFileList"
+                    >
+                        <font-awesome-icon icon="sync" :class="{ 'fa-spin': refreshLoading }"/>
+                    </button>
+                    <button
+                        v-if="currentPage === Math.ceil(filteredTableData.length / pageSize)"
+                        class="mobile-pagination-btn mobile-pagination-more"
+                        type="button"
+                        @click="loadMoreData"
+                    >
+                        <font-awesome-icon :icon="['fas', 'angle-double-down']"/>
+                    </button>
+                </div>
+                <!-- 桌面端分页 -->
+                <template v-else>
                 <div class="pagination-center">
                     <el-pagination
                         background
@@ -248,17 +298,17 @@
                         :pager-count="pagerCount"
                         @current-change="handlePageChange">
                     </el-pagination>
-                    <el-button 
-                        type="primary" 
-                        @click="refreshFileList" 
+                    <el-button
+                        type="primary"
+                        @click="refreshFileList"
                         class="refresh-btn">
                         <font-awesome-icon icon="sync" :class="{ 'fa-spin': refreshLoading }"/>
                     </el-button>
                     <el-button
-                        v-if="currentPage === Math.ceil(filteredTableData.length / pageSize)" 
-                        type="primary" 
-                        @click="loadMoreData" 
-                        :loading="loading" 
+                        v-if="currentPage === Math.ceil(filteredTableData.length / pageSize)"
+                        type="primary"
+                        @click="loadMoreData"
+                        :loading="loading"
                         class="load-more">
                         {{ $t('dashboard.loadMore') }}
                     </el-button>
@@ -267,15 +317,16 @@
                     <span class="page-total">{{ $t('dashboard.totalPages', { count: realTotalPages }) }}</span>
                     <div class="page-jump">
                         <span>{{ $t('dashboard.jumpTo') }}</span>
-                        <el-input 
-                            v-model="jumpPage" 
-                            size="small" 
+                        <el-input
+                            v-model="jumpPage"
+                            size="small"
                             class="jump-input"
                             @keyup.enter="handleJumpPage"
                         />
                         <el-button size="small" type="primary" @click="handleJumpPage" class="jump-btn">GO</el-button>
                     </div>
                 </div>
+                </template>
             </div>
             </el-main>
         </el-container>
@@ -392,6 +443,25 @@
             :initial-path="moveTargetPath"
             @confirm="confirmMove"
         />
+        <!-- 移动端分页操作表（跳页） -->
+        <MobileActionSheet
+            v-model="showMobilePageSheet"
+            :title="$t('dashboard.totalPages', { count: realTotalPages })"
+            custom-only
+        >
+            <div class="mobile-page-jump">
+                <span>{{ $t('dashboard.jumpTo') }}</span>
+                <el-input
+                    v-model="jumpPage"
+                    type="number"
+                    class="mobile-jump-input"
+                    @keyup.enter="handleMobileJumpPage"
+                />
+                <el-button type="primary" @click="handleMobileJumpPage" class="mobile-jump-btn">GO</el-button>
+            </div>
+        </MobileActionSheet>
+        <!-- 移动端底部导航 -->
+        <MobileTabBar activeTab="dashboard" @refresh="refreshFileList"/>
     </div>
 </template>
 
@@ -410,11 +480,13 @@ import FileDetailDialog from '@/components/dashboard/FileDetailDialog.vue';
 import BatchActionBar from '@/components/dashboard/BatchActionBar.vue';
 import MobileActionSheet from '@/components/dashboard/MobileActionSheet.vue';
 import MobileDirectoryDrawer from '@/components/dashboard/MobileDirectoryDrawer.vue';
+import MobileTabBar from '@/components/dashboard/MobileTabBar.vue';
 import DashboardCheckbox from '@/components/dashboard/DashboardCheckbox.vue';
 import FilterDropdown from '@/components/dashboard/FilterDropdown.vue';
 import LanguageSwitcher from '@/components/LanguageSwitcher.vue';
 import { fileManager } from '@/utils/fileManager';
 import fetchWithAuth from '@/utils/fetchWithAuth';
+import { isDemoMode, demoFileUrl } from '@/utils/demoMode';
 import { validateFolderPath } from '@/utils/pathValidator';
 import backgroundManager from '@/mixins/backgroundManager';
 import { ref } from 'vue';
@@ -480,7 +552,11 @@ data() {
         isBatchMove: false, // 是否为批量移动
         pageSwipeStartX: null,
         pageSwipeStartY: null,
-        pageSwipeStartTime: 0
+        pageSwipeStartTime: 0,
+        // 移动端布局状态（响应式跟随视口）
+        layoutMql: null,
+        isMobileLayout: false,
+        showMobilePageSheet: false // 移动端分页操作表（跳页/总数）
     }
 },
 components: {
@@ -495,6 +571,7 @@ components: {
     BatchActionBar,
     MobileActionSheet,
     MobileDirectoryDrawer,
+    MobileTabBar,
     DashboardCheckbox,
     FilterDropdown,
     MoveFileDialog,
@@ -632,7 +709,8 @@ computed: {
         return window.innerWidth > 768 ? 2 : 1;
     },
     disableTooltip() {
-        return window.innerWidth < 768;
+        // 跟随 isMobileLayout（matchMedia 响应式，旋转视口后即时更新）
+        return this.isMobileLayout;
     },
     selectPage() {
         // 如果当前页所有文件都被选中，则返回 true，否则返回 false
@@ -726,6 +804,7 @@ methods: {
     // 移动端长按开始
     handleTouchStart(item, index) {
         this.longPressTimer = setTimeout(() => {
+            this.triggerLongPressFeedback();
             this.mobileActionFile = item;
             this.mobileActionIndex = index;
             this.mobileActionIsFolder = false;
@@ -742,11 +821,28 @@ methods: {
     // 文件夹长按开始
     handleFolderTouchStart(item, index) {
         this.longPressTimer = setTimeout(() => {
+            this.triggerLongPressFeedback();
             this.mobileActionFile = item;
             this.mobileActionIndex = index;
             this.mobileActionIsFolder = true;
             this.showMobileActionModal = true;
         }, 500);
+    },
+    // 长按触发的震动/反馈（支持的设备上生效，静默降级）
+    triggerLongPressFeedback() {
+        try {
+            if (typeof navigator !== 'undefined' && navigator.vibrate) {
+                navigator.vibrate(15);
+            }
+        } catch (e) { /* 忽略不支持震动的设备 */ }
+    },
+    // 点按直接打开移动端操作菜单（与长按同一入口）
+    handleOpenMobileActions(item, index, isFolder) {
+        this.triggerLongPressFeedback();
+        this.mobileActionFile = item;
+        this.mobileActionIndex = index;
+        this.mobileActionIsFolder = isFolder;
+        this.showMobileActionModal = true;
     },
     // 处理移动端操作
     handleMobileAction(action) {
@@ -757,6 +853,14 @@ methods: {
         if (!file) return;
         
         switch (action) {
+            case 'select': {
+                // 切换选中态（点按菜单入口）
+                const target = this.mobileActionFile;
+                if (target) {
+                    target.selected = !target.selected;
+                }
+                break;
+            }
             case 'detail':
                 this.openDetailDialog(index, file.name);
                 break;
@@ -1580,6 +1684,11 @@ methods: {
         return flag;
     },
     getFileLink(filename) {
+        // demo 模式：返回可直接加载的占位媒体 URL（无后端）
+        if (isDemoMode()) {
+            const demoUrl = demoFileUrl(filename);
+            if (demoUrl) return demoUrl;
+        }
         const fileLink = process.env.NODE_ENV === 'production' ? `/file/${filename}?from=admin` : `/api/file/${filename}?from=admin`;
         return fileLink;
     },
@@ -1602,6 +1711,16 @@ methods: {
             Math.floor(firstVisibleIndex / nextPageSize) + 1,
             this.realTotalPages
         );
+    },
+    // 视口断点变化：切换移动端分页形态
+    handleLayoutChange(e) {
+        this.isMobileLayout = e.matches;
+        if (!e.matches) this.showMobilePageSheet = false;
+    },
+    // 移动端跳页（关掉操作表）
+    handleMobileJumpPage() {
+        this.showMobilePageSheet = false;
+        this.handleJumpPage();
     },
     isSwipeIgnoredTarget(target) {
         return Boolean(target?.closest?.('button, a, input, textarea, select, .el-checkbox, .action-btn, .list-action-btn'));
@@ -2054,6 +2173,11 @@ mounted() {
     this.updateResponsivePageSize();
     window.addEventListener('resize', this.updateResponsivePageSize);
 
+    // 移动端布局状态（分页条形态切换）
+    this.layoutMql = window.matchMedia('(max-width: 768px)');
+    this.isMobileLayout = this.layoutMql.matches;
+    this.layoutMql.addEventListener('change', this.handleLayoutChange);
+
     this.loading = true;
     // 路由守卫已通过 /api/auth/sessionCheck 验证认证状态
     this.showLogoutButton = this.$store.state.adminLoggedIn;
@@ -2084,7 +2208,8 @@ mounted() {
 },
 beforeUnmount() {
     window.removeEventListener('resize', this.updateResponsivePageSize);
-}
+    this.layoutMql?.removeEventListener('change', this.handleLayoutChange);
+},
 
 };
 </script>
@@ -2262,35 +2387,35 @@ beforeUnmount() {
         margin-bottom: 2px;
     }
     .breadcrumb-view-toggle {
-        height: 28px;
-        padding: 2px;
-        border-radius: 8px;
+        height: 40px;
+        padding: 3px;
+        border-radius: 10px;
     }
     .breadcrumb-view-toggle::before {
-        width: 24px;
-        height: 22px;
-        border-radius: 6px;
+        width: 30px;
+        height: 34px;
+        border-radius: 7px;
     }
     .breadcrumb-view-toggle.is-list::before {
-        transform: translateX(26px);
+        transform: translateX(32px);
     }
     .breadcrumb-view-button {
-        width: 24px;
-        height: 22px;
-        border-radius: 6px;
+        width: 30px;
+        height: 34px;
+        border-radius: 7px;
     }
     .breadcrumb-view-icon {
-        width: 12px;
-        height: 12px;
+        width: 14px;
+        height: 14px;
     }
     .breadcrumb-sort-button {
-        width: 28px;
-        height: 28px;
-        border-radius: 8px;
+        width: 40px;
+        height: 40px;
+        border-radius: 10px;
     }
     .breadcrumb-sort-icon {
-        width: 12px;
-        height: 12px;
+        width: 14px;
+        height: 14px;
     }
 }
 
@@ -2399,10 +2524,11 @@ beforeUnmount() {
         padding: 0 12px;
     }
 
+    /* ≥16px 防 iOS Safari 聚焦自动缩放 */
     .search-card :deep(.el-input__inner) {
         width: 45vw;
-        height: 32px;
-        font-size: 1em;
+        height: 36px;
+        font-size: 16px;
     }
 }
 .search-card :deep(.el-input__inner:focus) {
@@ -2452,11 +2578,14 @@ beforeUnmount() {
 
 @media (max-width: 768px) {
     .main-container {
-        margin-top: 12vh;
+        /* 顶栏已紧凑化（无页面切换器），只需补偿固定 header 高度 */
+        margin-top: 96px;
         padding: 16px 10px;
+        /* 给底部 TabBar 留出空间 */
+        padding-bottom: calc(76px + env(safe-area-inset-bottom));
     }
     .main-container.has-batch-toolbar {
-        padding-bottom: 86px;
+        padding-bottom: calc(132px + env(safe-area-inset-bottom));
     }
 }
 
@@ -2748,6 +2877,86 @@ beforeUnmount() {
     pointer-events: none;
     z-index: 9999;
     border-radius: 2px;
+}
+
+/* 移动端紧凑分页条 */
+.mobile-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 4px 0 8px;
+}
+.mobile-pagination-btn {
+    min-width: 40px;
+    height: 40px;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 8px;
+    border: 1px solid var(--glass-border);
+    border-radius: 12px;
+    background: var(--glass-bg);
+    color: var(--el-text-color-regular);
+    font-size: 14px;
+    cursor: pointer;
+    transition: border-color 0.2s ease, color 0.2s ease, opacity 0.2s ease;
+    -webkit-tap-highlight-color: transparent;
+}
+.mobile-pagination-btn:active {
+    border-color: var(--glass-border-hover);
+    color: var(--primary-color-accent);
+}
+.mobile-pagination-btn:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+.mobile-pagination-info {
+    min-width: 72px;
+    height: 40px;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 0 12px;
+    border: 1px solid var(--glass-border);
+    border-radius: 12px;
+    background: var(--glass-bg);
+    cursor: pointer;
+    font-size: 14px;
+    -webkit-tap-highlight-color: transparent;
+}
+.mobile-pagination-current {
+    font-weight: 600;
+    color: var(--primary-color-accent);
+}
+.mobile-pagination-sep {
+    color: var(--el-text-color-secondary);
+}
+.mobile-pagination-total {
+    color: var(--el-text-color-secondary);
+}
+/* 分页操作表里的跳页行 */
+.mobile-page-jump {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 16px;
+    min-height: 52px;
+    box-sizing: border-box;
+    border-radius: 14px;
+    background: var(--mobile-action-sheet-item-bg);
+    color: var(--el-text-color-primary);
+    font-size: 14px;
+}
+.mobile-jump-input {
+    flex: 1;
+    min-width: 0;
+}
+.mobile-jump-btn {
+    flex: 0 0 auto;
 }
 
 </style>

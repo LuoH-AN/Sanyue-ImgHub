@@ -34,6 +34,7 @@
                 preload="metadata" 
                 class="video-preview" 
                 @click="handleVideoClick"
+                @contextmenu.prevent
                 @mouseenter="handleVideoHover($event, true)" 
                 @mouseleave="handleVideoHover($event, false)"
                 @fullscreenchange="handleFullscreenChange"
@@ -44,7 +45,7 @@
         </template>
         
         <!-- 音频预览 -->
-        <div v-else-if="isAudio" class="file-preview audio-card-preview" @click="$emit('detail')">
+        <div v-else-if="isAudio" class="file-preview audio-card-preview" @click="$emit('openActionsheet')">
             <font-awesome-icon icon="music" class="file-icon audio-icon"/>
         </div>
         
@@ -53,11 +54,12 @@
             v-else-if="isImage"
             :preview-teleported="true" 
             :src="fileLink" 
-            :preview-src-list="previewSrcList" 
+            :preview-src-list="isMobileTouch ? [] : previewSrcList" 
             fit="cover" 
             lazy 
             decoding="async"
             class="image-preview"
+            @click="handleImageClick"
         >
             <template #placeholder>
                 <div class="skeleton-wrapper"></div>
@@ -71,7 +73,7 @@
         </el-image>
         
         <!-- 其他文件 -->
-        <div v-else class="file-preview">
+        <div v-else class="file-preview" @click="$emit('openActionsheet')">
             <font-awesome-icon icon="file" class="file-icon"/>
         </div>
         
@@ -79,6 +81,10 @@
         <div class="card-bottom-overlay">
             <div class="file-name-row">
                 <span class="file-name">{{ displayName }}</span>
+            </div>
+            <!-- 移动端点按/长按提示角标 -->
+            <div class="mobile-more-hint" :aria-label="$t('mobileAction.tapHint')">
+                <font-awesome-icon icon="ellipsis-h" class="mobile-more-hint-icon"/>
             </div>
             <div class="action-bar">
                 <div class="action-bar-left">
@@ -125,7 +131,7 @@ export default {
         previewSrcList: { type: Array, default: () => [] },
         disableTooltip: { type: Boolean, default: false }
     },
-    emits: ['update:selected', 'detail', 'copy', 'move', 'delete', 'download', 'touchstart', 'touchend', 'touchmove'],
+    emits: ['update:selected', 'detail', 'copy', 'move', 'delete', 'download', 'openActionsheet', 'touchstart', 'touchend', 'touchmove'],
     data() {
         return {
             localSelected: this.selected,
@@ -134,6 +140,9 @@ export default {
         }
     },
     computed: {
+        isMobileTouch() {
+            return typeof window !== 'undefined' && window.matchMedia('(hover: none), (pointer: coarse)').matches;
+        },
         channelTag() {
             return this.item.channelTag || '';
         },
@@ -184,7 +193,17 @@ export default {
             this.videoLoading = false;
             this.videoError = true;
         },
+        handleImageClick() {
+            // 移动端：点按图片弹出操作菜单（预览走菜单里的"查看详情"）
+            if (this.isMobileTouch) {
+                this.$emit('openActionsheet');
+            }
+        },
         handleVideoClick(e) {
+            if (this.isMobileTouch) {
+                this.$emit('openActionsheet');
+                return;
+            }
             const video = e.target;
             if (video.requestFullscreen) {
                 video.requestFullscreen();
@@ -244,6 +263,10 @@ export default {
     overflow: hidden;
     position: relative;
     transition: transform 0.3s ease;
+    /* 阻止移动端长按弹出系统原生菜单（保存图片/拷贝），避免与长按操作菜单冲突 */
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
 }
 /* 顶部标签区柔和遮罩(从顶部往下淡出) */
 .img-card::before {
@@ -391,6 +414,9 @@ export default {
     max-width: 100%;
     text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
 }
+.mobile-more-hint {
+    display: none;
+}
 .action-bar {
     display: flex;
     justify-content: space-between;
@@ -442,9 +468,16 @@ export default {
     }
 
     .img-card :deep(.el-checkbox) {
-        top: 6px;
-        right: 6px;
-        transform: scale(1.1);
+        top: 2px;
+        right: 2px;
+        transform: scale(1.4);
+    }
+
+    /* 扩大勾选框可点击区域（伪元素兜底） */
+    .img-card :deep(.el-checkbox)::after {
+        content: '';
+        position: absolute;
+        inset: -12px;
     }
 
     .img-card:hover {
@@ -482,6 +515,19 @@ export default {
 
     .action-bar {
         display: none !important;
+    }
+
+    /* 移动端点按/长按提示角标 */
+    .mobile-more-hint {
+        display: flex;
+        position: static;
+        width: 24px;
+        height: 20px;
+        border-radius: 6px;
+        background: rgba(255, 255, 255, 0.16);
+    }
+    .mobile-more-hint-icon {
+        font-size: 11px;
     }
 }
 

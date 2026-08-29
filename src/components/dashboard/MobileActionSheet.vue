@@ -8,45 +8,54 @@
                         <span class="bottom-sheet-title">{{ title }}</span>
                     </div>
                     <div class="bottom-sheet-content">
-                        <!-- 文件操作 -->
-                        <template v-if="!isFolder">
-                            <div class="bottom-sheet-item" @click="handleAction('detail')">
-                                <font-awesome-icon icon="info-circle" class="bottom-sheet-icon"></font-awesome-icon>
-                                <span>{{ $t('mobileAction.viewDetail') }}</span>
+                        <!-- 调用方自定义内容（customOnly 时不渲染默认操作项） -->
+                        <slot></slot>
+                        <template v-if="!customOnly">
+                            <!-- 选择（切换选中态） -->
+                            <div class="bottom-sheet-item" @click="handleAction('select')">
+                                <font-awesome-icon icon="check-circle" class="bottom-sheet-icon"></font-awesome-icon>
+                                <span>{{ $t('mobileAction.toggleSelect') }}</span>
                             </div>
-                            <div class="bottom-sheet-item" @click="handleAction('copy')">
-                                <font-awesome-icon icon="copy" class="bottom-sheet-icon"></font-awesome-icon>
-                                <span>{{ $t('mobileAction.copyLink') }}</span>
-                            </div>
-                            <div class="bottom-sheet-item" @click="handleAction('download')">
-                                <font-awesome-icon icon="download" class="bottom-sheet-icon"></font-awesome-icon>
-                                <span>{{ $t('mobileAction.downloadFile') }}</span>
-                            </div>
-                            <div class="bottom-sheet-item" @click="handleAction('move')">
-                                <font-awesome-icon icon="file-export" class="bottom-sheet-icon"></font-awesome-icon>
-                                <span>{{ $t('mobileAction.moveFile') }}</span>
-                            </div>
-                            <div class="bottom-sheet-item" @click="handleAction('tag')">
-                                <font-awesome-icon icon="tags" class="bottom-sheet-icon"></font-awesome-icon>
-                                <span>{{ $t('mobileAction.tagManagement') }}</span>
+                            <!-- 文件操作 -->
+                            <template v-if="!isFolder">
+                                <div class="bottom-sheet-item" @click="handleAction('detail')">
+                                    <font-awesome-icon icon="info-circle" class="bottom-sheet-icon"></font-awesome-icon>
+                                    <span>{{ $t('mobileAction.viewDetail') }}</span>
+                                </div>
+                                <div class="bottom-sheet-item" @click="handleAction('copy')">
+                                    <font-awesome-icon icon="copy" class="bottom-sheet-icon"></font-awesome-icon>
+                                    <span>{{ $t('mobileAction.copyLink') }}</span>
+                                </div>
+                                <div class="bottom-sheet-item" @click="handleAction('download')">
+                                    <font-awesome-icon icon="download" class="bottom-sheet-icon"></font-awesome-icon>
+                                    <span>{{ $t('mobileAction.downloadFile') }}</span>
+                                </div>
+                                <div class="bottom-sheet-item" @click="handleAction('move')">
+                                    <font-awesome-icon icon="file-export" class="bottom-sheet-icon"></font-awesome-icon>
+                                    <span>{{ $t('mobileAction.moveFile') }}</span>
+                                </div>
+                                <div class="bottom-sheet-item" @click="handleAction('tag')">
+                                    <font-awesome-icon icon="tags" class="bottom-sheet-icon"></font-awesome-icon>
+                                    <span>{{ $t('mobileAction.tagManagement') }}</span>
+                                </div>
+                            </template>
+                            <!-- 文件夹操作 -->
+                            <template v-else>
+                                <div class="bottom-sheet-item" @click="handleAction('folderCopy')">
+                                    <font-awesome-icon icon="copy" class="bottom-sheet-icon"></font-awesome-icon>
+                                    <span>{{ $t('mobileAction.copyLink') }}</span>
+                                </div>
+                                <div class="bottom-sheet-item" @click="handleAction('move')">
+                                    <font-awesome-icon icon="file-export" class="bottom-sheet-icon"></font-awesome-icon>
+                                    <span>{{ $t('mobileAction.moveFolder') }}</span>
+                                </div>
+                            </template>
+                            <!-- 删除操作 -->
+                            <div class="bottom-sheet-item bottom-sheet-danger" @click="handleAction('delete')">
+                                <font-awesome-icon icon="trash-alt" class="bottom-sheet-icon"></font-awesome-icon>
+                                <span>{{ isFolder ? $t('mobileAction.deleteFolder') : $t('mobileAction.deleteFile') }}</span>
                             </div>
                         </template>
-                        <!-- 文件夹操作 -->
-                        <template v-else>
-                            <div class="bottom-sheet-item" @click="handleAction('folderCopy')">
-                                <font-awesome-icon icon="copy" class="bottom-sheet-icon"></font-awesome-icon>
-                                <span>{{ $t('mobileAction.copyLink') }}</span>
-                            </div>
-                            <div class="bottom-sheet-item" @click="handleAction('move')">
-                                <font-awesome-icon icon="file-export" class="bottom-sheet-icon"></font-awesome-icon>
-                                <span>{{ $t('mobileAction.moveFolder') }}</span>
-                            </div>
-                        </template>
-                        <!-- 删除操作 -->
-                        <div class="bottom-sheet-item bottom-sheet-danger" @click="handleAction('delete')">
-                            <font-awesome-icon icon="trash-alt" class="bottom-sheet-icon"></font-awesome-icon>
-                            <span>{{ isFolder ? $t('mobileAction.deleteFolder') : $t('mobileAction.deleteFile') }}</span>
-                        </div>
                     </div>
                 </div>
             </div>
@@ -60,7 +69,9 @@ export default {
     props: {
         modelValue: { type: Boolean, default: false },
         title: { type: String, default: '' },
-        isFolder: { type: Boolean, default: false }
+        isFolder: { type: Boolean, default: false },
+        // true 时仅渲染 slot 内容（用于批量操作等自定义场景）
+        customOnly: { type: Boolean, default: false }
     },
     emits: ['update:modelValue', 'action'],
     methods: {
@@ -142,6 +153,9 @@ html.dark .bottom-sheet {
     transition: all 0.2s ease;
     background: var(--mobile-action-sheet-item-bg);
     color: var(--el-text-color-primary);
+    /* 保证触控行高 ≥48px */
+    min-height: 48px;
+    box-sizing: border-box;
 }
 .bottom-sheet-item:active {
     transform: scale(0.98);

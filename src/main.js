@@ -12,6 +12,8 @@ import App from './App.vue'
 import router from './router'
 import store from './store'
 import i18n, { initializeLocale } from './locales'
+import axiosInstance from './utils/axios'
+import { setupDemo } from './utils/demoMode'
 
 import * as ElementPlusIconsVue from '@element-plus/icons-vue'
 import 'element-plus/theme-chalk/dark/css-vars.css'
@@ -22,6 +24,9 @@ import 'overlayscrollbars/overlayscrollbars.css'
 
 
 library.add(...fontAwesomeIcons);
+
+// Demo 模式：静态预览部署（如 GitHub Pages）下拦截 API 返回假数据
+setupDemo(axiosInstance);
 
 const app = createApp(App);
 const head = createHead(); // 创建 head 对象

@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <title>Sanyue ImgHub</title>
+    <script>
+      // GitHub Pages SPA hack：history 路由的深链 404 时重定向到 index.html
+      // 将路径转成 ?p=/path 参数，由 404 页跳回首页后由前端还原
+      sessionStorage.redirect = '/' + location.pathname.slice(1) + location.search + location.hash;
+    </script>
+    <meta http-equiv="refresh" content="0; url=/Sanyue-ImgHub/">
+  </head>
+  <body></body>
+</html>

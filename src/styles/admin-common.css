@@ -87,7 +87,16 @@
 
     .header-content .actions {
         gap: 10px;
-        margin-top: 10px;
+        margin-top: 6px;
+    }
+}
+
+/* el-header 原生占位（fixed header 需要留白）；移动端 header 紧凑化 */
+@media (max-width: 768px) {
+    .el-header {
+        height: auto;
+        min-height: 0;
+        padding: 0;
     }
 }
 

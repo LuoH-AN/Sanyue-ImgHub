@@ -16,7 +16,49 @@
         </div>
       </el-tooltip>
       <span class="batch-toolbar-divider"></span>
-      <div class="batch-floating-actions">
+      <!-- 移动端：常用操作 + 更多 -->
+      <div v-if="isMobile" class="batch-floating-actions">
+        <el-tooltip :disabled="disableTooltip" :content="$t('dashboard.copy')" placement="top" :show-after="1000">
+          <el-button
+            class="batch-floating-btn copy"
+            :aria-label="$t('dashboard.copy')"
+            @click="handleAction('copy')"
+          >
+            <font-awesome-icon icon="copy" class="batch-floating-icon"></font-awesome-icon>
+          </el-button>
+        </el-tooltip>
+        <el-tooltip :disabled="disableTooltip" :content="$t('dashboard.download')" placement="top" :show-after="1000">
+          <el-button
+            class="batch-floating-btn download"
+            :aria-label="$t('dashboard.download')"
+            @click="handleAction('download')"
+          >
+            <font-awesome-icon icon="download" class="batch-floating-icon"></font-awesome-icon>
+          </el-button>
+        </el-tooltip>
+        <el-tooltip :disabled="disableTooltip" :content="$t('dashboard.delete')" placement="top" :show-after="1000">
+          <el-button
+            class="batch-floating-btn danger"
+            :aria-label="$t('dashboard.delete')"
+            @click="handleAction('delete')"
+          >
+            <font-awesome-icon icon="trash-alt" class="batch-floating-icon"></font-awesome-icon>
+          </el-button>
+        </el-tooltip>
+        <el-tooltip :disabled="disableTooltip" :content="$t('dashboard.moreActions')" placement="top" :show-after="1000">
+          <el-button
+            class="batch-floating-btn more"
+            :aria-label="$t('dashboard.moreActions')"
+            aria-haspopup="menu"
+            :aria-expanded="moreOpen"
+            @click="toggleMore"
+          >
+            <font-awesome-icon icon="ellipsis-h" class="batch-floating-icon"></font-awesome-icon>
+          </el-button>
+        </el-tooltip>
+      </div>
+      <!-- 桌面端：全部操作 -->
+      <div v-else class="batch-floating-actions">
         <el-tooltip
           v-for="action in actions"
           :key="action.command"
@@ -35,13 +77,33 @@
           </el-button>
         </el-tooltip>
       </div>
+      <!-- 移动端"更多"操作表 -->
+      <MobileActionSheet
+        v-model="moreOpen"
+        :title="$t('dashboard.batchActions')"
+        custom-only
+      >
+        <div
+          v-for="action in moreActions"
+          :key="action.command"
+          class="batch-more-item"
+          :class="{ 'batch-more-danger': action.className === 'danger' }"
+          @click="handleMoreAction(action.command)"
+        >
+          <font-awesome-icon :icon="action.icon" class="batch-more-icon"></font-awesome-icon>
+          <span>{{ $t(action.label) }}</span>
+        </div>
+      </MobileActionSheet>
     </div>
   </transition>
 </template>
 
 <script>
+import MobileActionSheet from './MobileActionSheet.vue';
+
 export default {
   name: 'BatchActionBar',
+  components: { MobileActionSheet },
   props: {
     selectedCount: {
       type: Number,
@@ -51,6 +113,9 @@ export default {
   emits: ['action', 'clear'],
   data() {
     return {
+      moreOpen: false,
+      mql: null,
+      isMobile: false,
       actions: [
         { command: 'copy', label: 'dashboard.copy', icon: 'copy', className: 'copy' },
         { command: 'download', label: 'dashboard.download', icon: 'download', className: 'download' },
@@ -64,10 +129,33 @@ export default {
   },
   computed: {
     disableTooltip() {
-      return window.innerWidth < 768
+      return this.isMobile
+    },
+    // 移动端"更多"里的操作（copy/download/delete 已直达）
+    moreActions() {
+      return this.actions.filter(a => !['copy', 'download', 'delete'].includes(a.command))
     }
   },
+  mounted() {
+    this.mql = window.matchMedia('(max-width: 768px)')
+    this.isMobile = this.mql.matches
+    this.mql.addEventListener('change', this.handleMqlChange)
+  },
+  beforeUnmount() {
+    this.mql?.removeEventListener('change', this.handleMqlChange)
+  },
   methods: {
+    handleMqlChange(e) {
+      this.isMobile = e.matches
+      if (!this.isMobile) this.moreOpen = false
+    },
+    toggleMore() {
+      this.moreOpen = !this.moreOpen
+    },
+    handleMoreAction(command) {
+      this.moreOpen = false
+      this.handleAction(command)
+    },
     handleAction(command) {
       this.$emit('action', command)
     },
@@ -234,28 +322,22 @@ export default {
   .batch-floating-actions {
     flex: 1;
     min-width: 0;
-    gap: 4px;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scrollbar-width: none;
+    gap: 6px;
     padding: 1px;
   }
 
-  .batch-floating-actions::-webkit-scrollbar {
-    display: none;
-  }
-
+  /* 移动端按钮提到 40px，满足触控目标标准 */
   .batch-floating-btn {
-    width: 30px;
-    height: 30px;
-    min-width: 30px;
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
     padding: 0;
-    border-radius: 10px;
+    border-radius: 12px;
   }
 
   .batch-floating-icon {
     margin-right: 0;
-    width: 13px;
+    width: 16px;
   }
 
   .batch-toolbar-enter-from,
@@ -267,5 +349,36 @@ export default {
   .batch-toolbar-leave-from {
     transform: translateX(-50%) translateY(0) scale(1);
   }
+}
+
+/* "更多"操作表里的条目样式（slot 传入 MobileActionSheet） */
+.batch-more-item {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 20px;
+  min-height: 48px;
+  box-sizing: border-box;
+  border-radius: 14px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  background: var(--mobile-action-sheet-item-bg);
+  color: var(--el-text-color-primary);
+}
+.batch-more-item:active {
+  transform: scale(0.98);
+  background: var(--mobile-action-sheet-item-active-bg);
+}
+.batch-more-icon {
+  font-size: 20px;
+  width: 28px;
+  text-align: center;
+  color: var(--primary-color-accent);
+}
+.batch-more-danger {
+  color: var(--el-color-danger);
+}
+.batch-more-danger .batch-more-icon {
+  color: var(--el-color-danger);
 }
 </style>

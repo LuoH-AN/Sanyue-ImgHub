@@ -4,7 +4,11 @@ const Components = require('unplugin-vue-components/webpack').default
 const { ElementPlusResolver } = require('unplugin-vue-components/resolvers');
 const CompressionPlugin = require("compression-webpack-plugin")
 
+// 子路径部署（如 GitHub Pages 项目页）时设置 BASE_PATH=/Sanyue-ImgHub/
+const BASE_PATH = process.env.BASE_PATH || '/';
+
 module.exports = defineConfig({
+  publicPath: BASE_PATH,
   configureWebpack: {
     plugins: [
       new CompressionPlugin(),

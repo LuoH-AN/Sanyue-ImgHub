@@ -143,6 +143,8 @@
     "sortByNameAsc": "按名称升序",
     "selectedItems": "项已选",
     "clearSelection": "清除选择",
+    "moreActions": "更多操作",
+    "batchActions": "批量操作",
     "copy": "复制",
     "delete": "删除",
     "download": "下载",
@@ -161,6 +163,9 @@
     "adjustSearchHint": "尝试调整搜索条件或筛选器",
     "uploadHint": "上传文件后将显示在这里",
     "loadMore": "加载更多",
+    "prevPage": "上一页",
+    "nextPage": "下一页",
+    "refresh": "刷新",
     "totalPages": "共 {count} 页",
     "jumpTo": "跳至",
     "preview": "预览",
@@ -375,7 +380,10 @@
     "tagManagement": "标签管理",
     "moveFolder": "移动文件夹",
     "deleteFile": "删除文件",
-    "deleteFolder": "删除文件夹"
+    "deleteFolder": "删除文件夹",
+    "toggleSelect": "切换选中",
+    "longPressHint": "长按可操作",
+    "tapHint": "点按查看操作"
   },
   "mobileDirectory": {
     "title": "目录导航",

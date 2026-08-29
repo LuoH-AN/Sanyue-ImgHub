@@ -156,4 +156,19 @@ const router = createRouter({
   routes
 })
 
+// SPA 404 兜底还原（GitHub Pages 深链跳转回来时还原目标路径）
+try {
+  const redirect = sessionStorage.redirect;
+  delete sessionStorage.redirect;
+  if (redirect && redirect.startsWith('/')) {
+    const base = process.env.BASE_URL || '/';
+    const target = base !== '/' && redirect.startsWith(base)
+      ? redirect.slice(base.length)
+      : redirect;
+    if (target && target !== '/' && target !== base) {
+      router.replace(target);
+    }
+  }
+} catch (e) { /* sessionStorage 不可用时忽略 */ }
+
 export default router

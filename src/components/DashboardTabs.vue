@@ -354,6 +354,11 @@ export default {
         gap: 6px;
     }
 
+    /* 移动端导航改由底部 TabBar 承担，仅保留主题/语言切换 */
+    .page-switcher {
+        display: none;
+    }
+
     .page-switcher-title {
         max-width: 6em;
         overflow: hidden;

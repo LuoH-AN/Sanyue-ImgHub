@@ -9,6 +9,10 @@
         <div class="folder-icon" @click="$emit('enter')">
             <font-awesome-icon icon="folder-open" class="folder-icon-svg"/>
         </div>
+        <!-- 移动端长按提示角标 -->
+        <div class="mobile-more-hint" :aria-label="$t('mobileAction.longPressHint')">
+            <font-awesome-icon icon="ellipsis-h" class="mobile-more-hint-icon"/>
+        </div>
         <div class="card-bottom-overlay">
             <div class="file-name-row">
                 <span class="file-name">{{ folderName }}</span>
@@ -82,6 +86,10 @@ export default {
     overflow: hidden;
     position: relative;
     transition: transform 0.3s ease;
+    /* 阻止移动端长按弹出系统原生菜单，避免与长按操作菜单冲突 */
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
 }
 .img-card :deep(.el-card__body) {
     padding: 0;
@@ -225,6 +233,31 @@ export default {
 
     .action-bar {
         display: none !important;
+    }
+}
+
+/* 移动端长按提示角标：仅在触屏小屏显示 */
+.mobile-more-hint {
+    display: none;
+    position: absolute;
+    bottom: 8px;
+    left: 8px;
+    width: 30px;
+    height: 30px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.35);
+    color: rgba(255, 255, 255, 0.9);
+    z-index: 11;
+    pointer-events: none;
+}
+.mobile-more-hint-icon {
+    font-size: 12px;
+}
+@media (max-width: 768px) {
+    .mobile-more-hint {
+        display: flex;
     }
 }
 </style>

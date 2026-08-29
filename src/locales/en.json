@@ -141,6 +141,8 @@
     "sortByNameAsc": "Sort by name (A-Z)",
     "selectedItems": "selected",
     "clearSelection": "Clear selection",
+    "moreActions": "More Actions",
+    "batchActions": "Batch Actions",
     "copy": "Copy",
     "delete": "Delete",
     "download": "Download",
@@ -159,6 +161,9 @@
     "adjustSearchHint": "Try adjusting search criteria or filters",
     "uploadHint": "Uploaded files will appear here",
     "loadMore": "Load More",
+    "prevPage": "Previous Page",
+    "nextPage": "Next Page",
+    "refresh": "Refresh",
     "totalPages": "{count} pages",
     "jumpTo": "Go to",
     "preview": "Preview",
@@ -370,7 +375,10 @@
     "tagManagement": "Tag Management",
     "moveFolder": "Move Folder",
     "deleteFile": "Delete File",
-    "deleteFolder": "Delete Folder"
+    "deleteFolder": "Delete Folder",
+    "toggleSelect": "Toggle Select",
+    "longPressHint": "Long press for actions",
+    "tapHint": "Tap for actions"
   },
   "mobileDirectory": {
     "title": "Directory Navigation",

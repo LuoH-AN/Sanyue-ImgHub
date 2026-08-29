@@ -1,0 +1,65 @@
+name: Deploy Dev Preview to GitHub Pages
+
+# 移动端 UX 改造的 dev 预览：demo 模式构建，部署到 fork 的 GitHub Pages
+# 不影响上游仓库；正常生产构建不受 VUE_APP_DEMO_MODE 影响
+
+on:
+  push:
+    branches: [feat/mobile-ux]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build (demo mode, sub-path)
+        run: npm run build
+        env:
+          VUE_APP_DEMO_MODE: 'true'
+          BASE_PATH: /Sanyue-ImgHub/
+
+      - name: Verify build
+        run: |
+          if [ ! -d dist ]; then
+            echo "Build failed: dist folder not found."
+            exit 1
+          fi
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
