@@ -157,6 +157,9 @@ const router = createRouter({
 })
 
 // SPA 404 兜底还原（GitHub Pages 深链跳转回来时还原目标路径）
+// 注意：必须等首次导航完成（isReady）后再 replace——模块顶层直接 replace 会与
+// install 触发的初始导航竞态（初始导航获胜，深链还原丢失），且顶层 replace 触发的
+// 守卫可能早于 main.js 的 setupDemo 执行。
 try {
   const redirect = sessionStorage.redirect;
   delete sessionStorage.redirect;
@@ -166,7 +169,7 @@ try {
       ? redirect.slice(base.length)
       : redirect;
     if (target && target !== '/' && target !== base) {
-      router.replace(target);
+      router.isReady().then(() => router.replace(target));
     }
   }
 } catch (e) { /* sessionStorage 不可用时忽略 */ }
