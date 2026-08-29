@@ -28,8 +28,9 @@ function patchAxios(axiosInstance) {
             body: config.data
         });
         if (handled) {
-            const status = handled.status;
-            const data = await handled.json();
+            const response = await handled; // handleApiUrl 返回 Promise<Response>，必须先 await
+            const status = response.status;
+            const data = await response.json();
             config.adapter = () => status >= 200 && status < 300
                 ? Promise.resolve({ data, status, statusText: 'OK', headers: {}, config })
                 : Promise.reject({
